@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}问卷 - 班级交流平台{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-poll text-primary"></i> 问卷调查</h2>
+    <a href="/survey/create" class="btn btn-primary">
+        <i class="fas fa-plus"></i> 创建问卷
+    </a>
+</div>
+
+{% if surveys %}
+<div class="row">
+    {% for survey in surveys %}
+    <div class="col-md-6 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5 class="card-title">{{ survey.title }}</h5>
+                {% if survey.description %}
+                <p class="text-muted">{{ survey.description[:100] }}</p>
+                {% endif %}
+
+                <div class="mt-3">
+                    {% for option in survey.options %}
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>{{ option.content }}</span>
+                        <span class="badge bg-secondary">{{ option.vote_count }} 票</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="card-footer bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <small class="text-muted">
+                        <i class="fas fa-user"></i> {{ survey.creator }} ·
+                        <i class="fas fa-clock"></i> {{ survey.created_at }}
+                    </small>
+                    <div>
+                        <a href="/survey/{{ survey.id }}" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-vote-yea"></i> 投票
+                        </a>
+                        <button onclick="exportSurvey({{ survey.id }})" class="btn btn-sm btn-outline-success">
+                            <i class="fas fa-download"></i> 导出
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="text-center text-muted mt-5">
+    <i class="fas fa-poll fa-4x mb-3"></i>
+    <h4>还没有问卷</h4>
+    <p>创建一个问卷调查吧！</p>
+</div>
+{% endif %}
+
+<script>
+async function exportSurvey(surveyId) {
+    try {
+        window.location.href = `/api/surveys/${surveyId}/export`;
+        showAlert('正在下载问卷结果...', 'success');
+    } catch (error) {
+        showAlert('导出失败', 'danger');
+    }
+}
+</script>
+{% endblock %}

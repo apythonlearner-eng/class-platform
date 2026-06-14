@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}聊天 - 班级交流平台{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- 用户列表 -->
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <i class="fas fa-users"></i> 同学列表
+            </div>
+            <div class="list-group list-group-flush" id="userList" style="max-height: 600px; overflow-y: auto;">
+                <button class="list-group-item list-group-item-action active"
+                        onclick="switchChat(null, '班级群聊')">
+                    <i class="fas fa-comments"></i> 班级群聊
+                </button>
+                {% for user in users %}
+                <button class="list-group-item list-group-item-action"
+                        onclick="switchChat({{ user.id }}, '{{ user.nickname }}')">
+                    <i class="fas fa-user"></i> {{ user.nickname }}
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 聊天区域 -->
+    <div class="col-md-9">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-comment-dots"></i> <span id="currentChatTitle">班级群聊</span></span>
+                <small id="onlineStatus">在线</small>
+            </div>
+            <div class="card-body p-0">
+                <div id="messageArea" style="height: 500px; overflow-y: auto; padding: 15px;">
+                    <div class="text-center text-muted mt-5">
+                        <i class="fas fa-comments fa-4x mb-3"></i>
+                        <h5>欢迎来到班级聊天室</h5>
+                        <p>开始和同学们聊天吧！</p>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-light">
+                <form id="messageForm" class="input-group">
+                    <input type="text" class="form-control" id="messageInput"
+                           placeholder="输入消息... (Enter 发送)" autocomplete="off">
+                    <button class="btn btn-primary" type="submit">
+                        <i class="fas fa-paper-plane"></i> 发送
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentChatId = null;  // null = 群聊
+let currentChatName = '班级群聊';
+let lastMessageId = 0;
+let pollingInterval = null;
+
+// 切换聊天对象
+async function switchChat(userId, userName) {
+    currentChatId = userId;
+    currentChatName = userName;
+
+    // 更新标题
+    document.getElementById('currentChatTitle').textContent = userName;
+
+    // 更新选中状态
+    document.querySelectorAll('#userList button').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    event.target.closest('button').classList.add('active');
+
+    // 停止旧轮询
+    if (pollingInterval) {
+        clearInterval(pollingInterval);
+    }
+
+    // 加载消息
+    await loadMessages();
+
+    // 开始轮询
+    pollingInterval = setInterval(pollNewMessages, 2000);
+
+    // 聚焦输入框
+    document.getElementById('messageInput').focus();
+}
+
+// 加载历史消息
+async function loadMessages() {
+    try {
+        const url = currentChatId ?
+            `/api/messages/${currentChatId}` :
+            '/api/group_messages';
+
+        const messages = await apiFetch(url);
+
+        const messageArea = document.getElementById('messageArea');
+        messageArea.innerHTML = '';
+
+        if (messages.length > 0) {
+            messages.forEach(msg => addMessage(msg, false));
+            lastMessageId = messages[messages.length - 1].id;
+            scrollToBottom();
+        } else {
+            messageArea.innerHTML = `
+                <div class="text-center text-muted mt-5">
+                    <i class="fas fa-comments fa-3x mb-3"></i>
+                    <p>暂无消息，开始聊天吧！</p>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error('加载消息失败:', error);
+    }
+}
+
+// 轮询新消息
+async function pollNewMessages() {
+    try {
+        const messages = await apiFetch(`/api/poll_messages/${lastMessageId}`);
+
+        if (messages.length > 0) {
+            let hasNewMessage = false;
+
+            messages.forEach(msg => {
+                // 检查消息是否与当前聊天相关
+                const isRelevant =
+                    (currentChatId === null && msg.is_group) ||
+                    (msg.sender_id === currentChatId && msg.receiver_id === {{ current_user.id }}) ||
+                    (msg.sender_id === {{ current_user.id }} && msg.receiver_id === currentChatId);
+
+                if (isRelevant) {
+                    addMessage(msg, true);
+                    hasNewMessage = true;
+                }
+            });
+
+            lastMessageId = messages[messages.length - 1].id;
+
+            if (hasNewMessage) {
+                scrollToBottom();
+            }
+        }
+    } catch (error) {
+        console.error('轮询失败:', error);
+    }
+}
+
+// 添加消息到界面
+function addMessage(message, isNew) {
+    const messageArea = document.getElementById('messageArea');
+    const isOwn = message.sender_id === {{ current_user.id }};
+
+    // 清除欢迎提示
+    const welcomeDiv = messageArea.querySelector('.text-center');
+    if (welcomeDiv) {
+        messageArea.innerHTML = '';
+    }
+
+    const messageWrapper = document.createElement('div');
+    messageWrapper.className = `d-flex mb-3 ${isOwn ? 'justify-content-end' : 'justify-content-start'} fade-in`;
+
+    messageWrapper.innerHTML = `
+        <div style="max-width: 70%;">
+            ${!isOwn ? `<small class="text-muted ms-2">${message.sender}</small>` : ''}
+            <div class="p-2 rounded-3 ${isOwn ? 'bg-primary text-white' : 'bg-light border'}">
+                <div style="word-wrap: break-word;">${escapeHtml(message.content)}</div>
+            </div>
+            <small class="text-muted ${isOwn ? 'text-end' : ''} d-block mt-1">
+                ${message.created_at}
+            </small>
+        </div>
+    `;
+
+    messageArea.appendChild(messageWrapper);
+}
+
+// HTML转义
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// 滚动到底部
+function scrollToBottom() {
+    const messageArea = document.getElementById('messageArea');
+    setTimeout(() => {
+        messageArea.scrollTop = messageArea.scrollHeight;
+    }, 100);
+}
+
+// 发送消息
+document.getElementById('messageForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const input = document.getElementById('messageInput');
+    const content = input.value.trim();
+
+    if (!content) return;
+
+    const messageData = {
+        content: content,
+        is_group: currentChatId === null
+    };
+
+    if (currentChatId) {
+        messageData.receiver_id = currentChatId;
+    }
+
+    try {
+        const result = await apiFetch('/api/send_message', {
+            method: 'POST',
+            body: JSON.stringify(messageData)
+        });
+
+        if (result.success) {
+            // 直接显示消息，不等待轮询
+            addMessage(result.message, false);
+            lastMessageId = result.message.id;
+            scrollToBottom();
+        }
+    } catch (error) {
+        showAlert('发送失败，请重试', 'danger');
+    }
+
+    input.value = '';
+    input.focus();
+});
+
+// Enter键发送
+document.getElementById('messageInput').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById('messageForm').dispatchEvent(new Event('submit'));
+    }
+});
+
+// 页面加载时初始化
+document.addEventListener('DOMContentLoaded', function() {
+    loadMessages();
+    pollingInterval = setInterval(pollNewMessages, 2000);
+});
+
+// 页面关闭时清理
+window.addEventListener('beforeunload', function() {
+    if (pollingInterval) {
+        clearInterval(pollingInterval);
+    }
+});
+</script>
+{% endblock %}

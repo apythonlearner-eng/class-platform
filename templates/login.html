@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}登录 - 班级交流平台{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-lg border-0 rounded-3">
+            <div class="card-body p-5">
+                <!-- Logo -->
+                <div class="text-center mb-4">
+                    <i class="fas fa-graduation-cap fa-3x text-primary"></i>
+                    <h3 class="mt-2 fw-bold">班级交流平台</h3>
+                    <p class="text-muted">邀请码注册制 · 安全私密</p>
+                </div>
+
+                <!-- 切换标签 -->
+                <ul class="nav nav-pills nav-fill mb-4" id="authTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" data-bs-toggle="pill"
+                                data-bs-target="#login-form" type="button">
+                            <i class="fas fa-sign-in-alt"></i> 登录
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" data-bs-toggle="pill"
+                                data-bs-target="#register-form" type="button">
+                            <i class="fas fa-user-plus"></i> 注册
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- 表单内容 -->
+                <div class="tab-content">
+                    <!-- 登录表单 -->
+                    <div class="tab-pane fade show active" id="login-form">
+                        <form id="loginForm">
+                            <div class="mb-3">
+                                <label class="form-label">用户名</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fas fa-user"></i></span>
+                                    <input type="text" class="form-control" name="username"
+                                           placeholder="请输入用户名" required autocomplete="username">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">密码</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="fas fa-lock"></i></span>
+                                    <input type="password" class="form-control" name="password"
+                                           placeholder="请输入密码" required autocomplete="current-password">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100 py-2">
+                                <i class="fas fa-sign-in-alt"></i> 登录
+                            </button>
+                        </form>
+                        <div class="text-center mt-3">
+                            <small class="text-muted">
+                                测试账号: admin / admin123
+                            </small>
+                        </div>
+                    </div>
+
+                    <!-- 注册表单 -->
+                    <div class="tab-pane fade" id="register-form">
+                        <form id="registerForm">
+                            <div class="mb-3">
+                                <label class="form-label">用户名</label>
+                                <input type="text" class="form-control" name="username"
+                                       placeholder="至少3个字符" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">昵称</label>
+                                <input type="text" class="form-control" name="nickname"
+                                       placeholder="显示名称" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">密码</label>
+                                <input type="password" class="form-control" name="password"
+                                       placeholder="至少6个字符" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">
+                                    邀请码
+                                    <i class="fas fa-question-circle text-muted"
+                                       data-bs-toggle="tooltip"
+                                       title="请联系管理员获取邀请码"></i>
+                                </label>
+                                <input type="text" class="form-control" name="invite_code"
+                                       placeholder="输入邀请码" required>
+                                <div class="form-text">示例邀请码: CLASS2025</div>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100 py-2">
+                                <i class="fas fa-user-plus"></i> 注册
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 登录处理
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData);
+
+    try {
+        const result = await apiFetch('/api/login', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        });
+
+        if (result.success) {
+            showAlert('登录成功！正在跳转...', 'success');
+            setTimeout(() => {
+                window.location.href = '/chat';
+            }, 500);
+        } else {
+            showAlert(result.message || '登录失败', 'danger');
+        }
+    } catch (error) {
+        showAlert('登录失败，请检查网络连接', 'danger');
+    }
+});
+
+// 注册处理
+document.getElementById('registerForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData);
+
+    // 前端验证
+    if (data.username.length < 3) {
+        showAlert('用户名至少3个字符', 'warning');
+        return;
+    }
+
+    if (data.password.length < 6) {
+        showAlert('密码至少6个字符', 'warning');
+        return;
+    }
+
+    try {
+        const result = await apiFetch('/api/register', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        });
+
+        if (result.success) {
+            showAlert('注册成功！正在跳转...', 'success');
+            setTimeout(() => {
+                window.location.href = '/chat';
+            }, 500);
+        } else {
+            showAlert(result.message || '注册失败', 'danger');
+        }
+    } catch (error) {
+        showAlert('注册失败，请检查网络连接', 'danger');
+    }
+});
+
+// 初始化提示框
+var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+    return new bootstrap.Tooltip(tooltipTriggerEl)
+});
+</script>
+{% endblock %}

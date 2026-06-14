@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}论坛 - 班级交流平台{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-newspaper text-primary"></i> 班级论坛</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newPostModal">
+        <i class="fas fa-plus"></i> 发布新帖
+    </button>
+</div>
+
+{% if posts %}
+<div class="row" id="postsContainer">
+    {% for post in posts %}
+    <div class="col-md-6 mb-3">
+        <div class="card h-100 shadow-sm post-card" onclick="location.href='/forum/{{ post.id }}'">
+            <div class="card-body">
+                <h5 class="card-title text-primary">{{ post.title }}</h5>
+                <p class="card-text text-muted">{{ post.content[:100] }}{% if post.content|length > 100 %}...{% endif %}</p>
+            </div>
+            <div class="card-footer bg-transparent">
+                <div class="d-flex justify-content-between align-items-center">
+                    <small class="text-muted">
+                        <i class="fas fa-user"></i> {{ post.author }} ·
+                        <i class="fas fa-clock"></i> {{ post.created_at }}
+                    </small>
+                    <span class="badge bg-primary rounded-pill">
+                        <i class="fas fa-comment"></i> {{ post.reply_count }} 回复
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="text-center text-muted mt-5">
+    <i class="fas fa-newspaper fa-4x mb-3"></i>
+    <h4>还没有帖子</h4>
+    <p>成为第一个发帖的人吧！</p>
+</div>
+{% endif %}
+
+<!-- 发帖弹窗 -->
+<div class="modal fade" id="newPostModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-plus-circle"></i> 发布新帖</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="newPostForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">标题</label>
+                        <input type="text" class="form-control" name="title"
+                               placeholder="请输入标题" required maxlength="100">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">内容</label>
+                        <textarea class="form-control" name="content" rows="8"
+                                  placeholder="请输入内容..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane"></i> 发布
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('newPostForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData);
+
+    try {
+        const result = await apiFetch('/api/posts', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        });
+
+        if (result.success) {
+            showAlert('发布成功！', 'success');
+            // 关闭弹窗
+            const modal = bootstrap.Modal.getInstance(document.getElementById('newPostModal'));
+            modal.hide();
+            // 刷新页面
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showAlert(result.message || '发布失败', 'danger');
+        }
+    } catch (error) {
+        showAlert('发布失败，请重试', 'danger');
+    }
+});
+
+// 回车键不能提交表单（避免在textarea中误触）
+document.querySelector('textarea[name="content"]').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && e.ctrlKey) {
+        e.preventDefault();
+        document.getElementById('newPostForm').dispatchEvent(new Event('submit'));
+    }
+});
+</script>
+{% endblock %}
